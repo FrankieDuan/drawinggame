@@ -69,8 +69,9 @@ const workshop=(()=>{
   })
  }
  function showList(){
-  show('创作进度','<div id="taskList"></div><button id="keepPlaying">返回大厅</button>')
-  $('#keepPlaying').onclick=()=>modal.close()
+  const back=localDuel?duelRoom:()=>modal.close()
+  show('创作进度','<div id="taskList"></div><button id="keepPlaying">'+(localDuel?'返回双人选角':'返回大厅')+'</button>',back)
+  $('#keepPlaying').onclick=back
   drawList()
  }
  dock.onclick=()=>jobs.length===1&&jobs[0].hero?inspect(jobs[0]):showList()
@@ -81,26 +82,51 @@ const workshop=(()=>{
   el.timer=setTimeout(()=>el.textContent='',3400)
  }
  async function post(path,body){
-  return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)})
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),path==='/tasks'?30000:25000)
+  try{return await fetch(path.slice(1),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal})}
+  finally{clearTimeout(timer)}
  }
  async function track(j){
   let message='草图已保留，可重试'
+  let confirmed=false,posting=false,attempts=0,submissionError=''
+  function submitKnown(){
+   posting=true;attempts++
+   post('/tasks',{id:j.id,img:j.orig,desc:j.desc}).then(async res=>{
+    if(res.ok){confirmed=true;return}
+    if(res.status===503){
+     const failure=await res.json().catch(()=>({}))
+     if(failure.error==='unconfigured')submissionError='AI 创作服务尚未配置，草图已保留'
+     if(failure.error==='busy')submissionError='生成繁忙，请稍后重试'
+    }else if(res.status===400||res.status===413)submissionError='画作提交失败，请检查草图'
+   }).catch(()=>{}).finally(()=>{posting=false})
+  }
   try{
    if(!j.id){
-    const res=await post('/tasks',{img:j.orig,desc:j.desc})
-    if(res.status===503)message='生成繁忙，请稍后重试'
-    if(!res.ok)throw Error()
-    j.id=(await res.json()).id;save()
+    j.id='c_'+Array.from(crypto.getRandomValues(new Uint8Array(20)),n=>n.toString(16).padStart(2,'0')).join('')
+    save();submitKnown()
+    // Poll independently: the server may receive the job even if the tunnel delays its acknowledgement.
+    await new Promise(resolve=>setTimeout(resolve,1500))
    }
    let misses=0
    for(;;){
+    if(Date.now()-j.start>180000)throw Error()
+    if(submissionError&&!confirmed){message=submissionError;throw Error()}
     let res
-    try{res=await post('/result',{id:j.id});misses=0}
+    try{res=await post('/result',{id:j.id})}
     catch(e){if(++misses>=3)throw e}
+    if(res?.status===404&&!confirmed&&j.id.startsWith('c_')){
+     if(!posting){if(attempts>=3)throw Error();submitKnown()}
+     await new Promise(resolve=>setTimeout(resolve,1800));continue
+    }
+    if(res?.status===202||res?.status===200){confirmed=true;misses=0}
     if(!res||res.status===202){
-     if(Date.now()-j.start>100000)throw Error()
      await new Promise(resolve=>setTimeout(resolve,1200))
      continue
+    }
+    if(res.status===503||res.status===502&&res.headers.get('Content-Type')?.includes('text/html')){
+     if(++misses>=3)throw Error()
+     await new Promise(resolve=>setTimeout(resolve,2000));continue
     }
     if(!res.ok)throw Error()
     const data=await res.json()
@@ -112,7 +138,8 @@ const workshop=(()=>{
     j.hero=h;j.finished=Date.now()
     const stored=remember(h)
     if($('#home').hidden)notify(h.name+' 已就绪 · 赛后可用')
-    if($('#use')&&stored){
+    if(modal.open&&$('#duelRoom')&&stored)duelRoom()
+    else if($('#use')&&stored){
      const btn=document.createElement('button')
      btn.className='newChoice';btn.textContent='★ '+h.name
      btn.onclick=()=>inspect(j)
@@ -149,7 +176,7 @@ const workshop=(()=>{
   modal.close()
   if(location.hash==='#draw'||location.hash==='#demo')history.replaceState(null,'',location.pathname+location.search)
   save();update();track(j)
-  details(side?enemy:player,side)
+  if(localDuel)duelRoom();else details(side?enemy:player,side)
  }
  try{
   const saved=JSON.parse(sessionStorage.getItem(key)||'[]')

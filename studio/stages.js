@@ -8,15 +8,12 @@ for(const m of maps)for(let k of [m.scene,m.base,m.tile]){
  const im=new Image();im.src=k+'.png';mapImage[k]=im
 }
 let stage=0
-function chooseStage(){
- show('选择对战地图',maps.map((m,i)=>'<button data-stage="'+i+'" class="mapTile"><img src="'+m.scene+'.png" alt=""><span><b>'+m.name+'</b><small>'+m.rule+'</small></span></button>').join(''),lobby)
- document.querySelectorAll('[data-stage]').forEach(button=>{
-  button.onclick=()=>{
-   stage=Number(button.dataset.stage)
-   $('#fight').style.backgroundImage='url('+maps[stage].scene+'.png)'
-   start()
-  }
- })
+function chooseStage(back=lobby,beforeStart=()=>{},allowRules=true){
+ show('选择对战地图',(allowRules?ruleChoice():'<small>'+ (battleRule==='party'?'彩墨乱斗':'经典对战')+' · 本场规则</small>')+maps.map((m,i)=>'<button data-stage="'+i+'" class="mapTile"><img src="'+m.scene+'.png" alt=""><span><b>'+m.name+'</b><small>'+m.rule+'</small></span></button>').join('')+'<button id="randomStage">随机地图</button>',back)
+ if(allowRules)bindRuleChoice()
+ function select(i){stage=i;beforeStart();start()}
+ document.querySelectorAll('[data-stage]').forEach(button=>button.onclick=()=>select(Number(button.dataset.stage)))
+ if($('#randomStage'))$('#randomStage').onclick=()=>select(Math.floor(Math.random()*maps.length))
 }
 let bridge=[]
 function layout(){
@@ -57,7 +54,7 @@ function bridgeTick(){
    music.effect('shatter')
    for(let i=0;i<20;i++)objects.push({x:tile[0]+(tile[1]-tile[0])*Math.random(),y:ground+10,vx:120*Math.random()-60,vy:70+Math.random()*350,color:i%2?'#834832':'#aff336',life:.56})
   }else if(!tile.crack&&units.some(u=>u.floor===tile)){
-   tile.crack=time+1;beep(235,.1,102)
+   tile.crack=time+1;music.effect('warning',2*((tile[0]+tile[1])/2)/width-1)
   }
  }
 }
@@ -76,6 +73,7 @@ function stageTick(dt){
  }
  for(let i=1;i<=2;i++)moveDeck(floors[i],floors[i][0],380+77*Math.sin(time*1.4+(i-1)*Math.PI))
  const {cycle,x,phase}=steam()
+ if(phase>=2.45&&phase-dt<2.45)music.effect('warning',2*x/width-1)
  if(phase>=3.8&&phase-dt<3.8)music.effect('rush')
  if(phase>=3.8&&phase<4.38){
   for(let u of units){

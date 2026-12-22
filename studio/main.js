@@ -23,17 +23,31 @@ function setMode(){
  $('#mode').innerHTML=icon('pad')+(localDuel?'双人同屏':'人机对战')+' ⇄'
  $('#mode').title='切换人机 / 双人模式'
  $('#two strong').textContent=localDuel?'2P':'CPU'
+ $('#two img').alt=localDuel?'第二位玩家角色':'电脑角色'
+ $('#start').innerHTML=icon('play')+(localDuel?'双人擂台':'开始对战')
+ $('#upload').innerHTML=icon('pen')+(localDuel?'双人选角':'画个斗士')
 }
-$('#mode').onclick=()=>{localDuel=!localDuel;setMode()}
+$('#mode').onclick=()=>{localDuel=!localDuel;resetDuel();setMode()}
 setMode()
-function lobby(){
- music.switchTo('lobby')
- modal.close();$('#home').hidden=false;$('#fight').hidden=true
- for(let [id,h] of [['#one',player],['#two',enemy]]){
-  $(id+' span').textContent=h.name;let im=$(id+' img');im.src=h.src;im.style.scale=h.orig&&!!h.left!==!!(id==='#two')?'-1 1':'';im.style.filter=heroes.indexOf(h)===6?'hue-rotate(122deg)':''
+function setPortrait(im,h,side){
+ im.src=h.src
+ im.style.scale=side!=null&&h.orig&&!!h.left!==!!side?'-1 1':''
+ const tint=heroes.indexOf(h)===6?'hue-rotate(122deg)':''
+ im.style.filter=tint
+}
+function updateActors(){
+ for(let [i,h] of [player,enemy].entries()){
+  const id=i?'#two':'#one'
+  $(id+' span').textContent=h.name;setPortrait($(id+' img'),h,i)
  }
 }
-$('#help').onclick=()=>show('玩法说明','<p>每人 3 条命，出界、坠落或血量归零丢 1 条。血量越低，被击飞越远！</p><div class="list"><kbd>A D</kbd>左右移动，自动朝向对手<kbd>W</kbd>跳跃 / 二段跳<kbd>S</kbd>穿过小平台，空中快速下落<kbd>U</kbd>闪避，可配合方向键<kbd>O</kbd>向场内飞跃回场，落地后重置<kbd>J</kbd>按住三连击，第三段击飞<kbd>K L</kbd>释放角色技能<kbd>I</kbd>必杀技<kbd>Esc</kbd>暂停</div><small>点右上角模式按钮可切换双人同屏。2P 用方向键移动、跳跃和下落，1/2/3/4 出招，5 闪避，6 回场。</small><button class="gold" onclick="modal.close()">知道了</button>')
+function lobby(){
+ music.switchTo('lobby')
+ resetDuel()
+ modal.close();$('#home').hidden=false;$('#fight').hidden=true
+ updateActors()
+}
+$('#help').onclick=()=>show('玩法说明','<p>每人 3 条命，出界、坠落或血量归零丢 1 条。血量越低，被击飞越远！</p><p><b>彩墨乱斗</b> · 抢彩墨星强化下一击；攻击接触前精准闪避可获得短暂反击机会。选地图时也可选择经典对战。</p><div class="list"><kbd>移动</kbd>左右移动，自动朝向对手<kbd>跳跃</kbd>跳跃 / 二段跳<kbd>下落</kbd>穿过小平台，空中快速下落<kbd>闪避</kbd>可配合方向键，躲开攻击<kbd>回场</kbd>向场内飞跃回场，落地后重置<kbd>普攻</kbd>按住三连击，第三段击飞<kbd>招式</kbd>两招角色技能与必杀技<kbd>Esc</kbd>暂停</div><p>1P · '+keySummary(0)+'</p>'+(localDuel?'<p>2P · '+keySummary(1)+'</p><small>双方准备后开始三局两胜对决，按键方案可在选角时切换。</small>':'<small>点右上角模式按钮可切换双人同屏。</small>')+'<button class="gold" onclick="modal.close()">知道了</button>')
 function details(h,side=0){
  workshop.opened(h)
  const roster=Array.from(new Set([...collection,...heroes,player,enemy,h]))
@@ -41,7 +55,7 @@ function details(h,side=0){
  const slots=[player,enemy].map((f,i)=>'<button data-slot="'+i+'" aria-pressed="'+(side===i)+'"><b>'+who(i)+'</b>'+f.name+'</button>').join('')
  const tabs='<div class="roster">'+roster.map((g,i)=>'<button data-fighter="'+i+'" class="'+(g===h?'active':'')+'"><img alt="">'+g.name+'</button>').join('')+'<button id="random">'+icon('dice')+'随机</button></div>'
  const stats=['生命 ','攻击 ','防御 ','速度 '].map((s,i)=>'<span>'+s+[h.hp,h.stats[1],h.stats[2],h.stats[3]][i]+'</span>').join('')
- show('画个斗士','<div id="slots">'+slots+'<button id="newArt">'+icon('pen')+'画画 / 上传</button></div>'+tabs+'<button id="jobStatus" hidden></button><div id="profile"><div class="portrait"><h3>'+h.name+'</h3><img id="portrait"><small class="story"></small><div class="stats">'+stats+'</div><div id="memory"></div></div><div>'+guide(h,side&&localDuel?'1234':'JKLI')+'</div></div><div class="row"><button id="change">更换画作</button><button class="gold" id="use"></button></div>',lobby)
+ show('画个斗士','<div id="slots">'+slots+'<button id="newArt">'+icon('pen')+'画画 / 上传</button></div>'+tabs+'<button id="jobStatus" hidden></button><div id="profile"><div class="portrait"><h3>'+h.name+'</h3><img id="portrait"><small class="story"></small><div class="stats">'+stats+'</div><div id="memory"></div></div><div>'+guide(h,skillKeys(localDuel?side:0))+'</div></div><div class="row"><button id="change">更换画作</button><button class="gold" id="use"></button></div>',localDuel?duelRoom:lobby)
  workshop.update()
  document.querySelectorAll('[data-slot]').forEach((b,i)=>b.onclick=()=>details(i?enemy:player,i))
  const filter=g=>heroes.indexOf(g)===6?'hue-rotate(122deg)':''
@@ -61,6 +75,7 @@ function details(h,side=0){
     $('.compare').insertAdjacentHTML('afterend','<div class="versions"><button>原画精修</button><button>AI 重绘</button></div>')
     const tabs=[...document.querySelectorAll('.versions button')]
     function choose(i){
+     if(h.src!==choices[i]&&localDuel){if(player===h)duelReady[0]=false;if(enemy===h)duelReady[1]=false}
      h.src=choices[i];h.alternate=choices[1-i];h.finish=tabs[i].textContent
      $('#final').src=h.src
      $('#final+small').textContent=h.name
@@ -87,20 +102,21 @@ function details(h,side=0){
   $('#memory small').textContent=collection.includes(h)?'已自动收藏在本机 · 保留最近 6 个斗士':'本次创作未保存'
   $('#forget').hidden=!collection.includes(h)
   $('#forget').onclick=()=>{
-   if(forget(h)){if(player===h)player=heroes[0];if(enemy===h)enemy=heroes[1];details(side?enemy:player,side)}
+   if(forget(h)){if(player===h)setSeatHero(0,heroes[0]);if(enemy===h)setSeatHero(1,heroes[1]);details(side?enemy:player,side)}
    else $('#memory small').textContent='无法更新本机收藏'
   }
  }
  if(h.orig)$('#change').onclick=()=>upload(false,side,h)
  $('#use').onclick=()=>{
+  if(localDuel){setSeatHero(side,h);duelRoom();return}
   if(side){enemy=h;lobby()}
   else {player=h;details(enemy,1)}
  }
- $('#use').textContent=side?'确认阵容 ✓':'选为 1P · 选对手 →'
- $('#change').textContent=h.orig?'修改草图与设定':side?'返回选 1P':'仅替换 1P'
- if(!h.orig)$('#change').onclick=()=>{if(side)return details(player);player=h;lobby()}
+ $('#use').textContent=localDuel?'选为 '+(side+1)+'P':side?'确认阵容 ✓':'选为 1P · 选对手 →'
+ $('#change').textContent=h.orig?'修改草图与设定':localDuel?'返回双人选角':side?'返回选 1P':'仅替换 1P'
+ if(!h.orig)$('#change').onclick=()=>{if(localDuel)return duelRoom();if(side)return details(player);player=h;lobby()}
 }
-$('#upload').onclick=()=>details(player)
+$('#upload').onclick=()=>localDuel?duelRoom():details(player)
 lobby()
 
 function pixels(img){
@@ -159,7 +175,7 @@ function upload(sample=false,side=0,previous=null){
   drafts[side]=pic||field.value?{orig:pic?.img,desc:field.value,retry:$('#easel').retryOf}:null
  }
  $('#toRoster').onclick=()=>{saveDraft();details(side?enemy:player,side)}
- $('#close').onclick=()=>{saveDraft();lobby()}
+ $('#close').onclick=()=>{saveDraft();if(localDuel)duelRoom();else lobby()}
  modal.oncancel=e=>{e.preventDefault();$('#close').click()}
  function note(){
   status.textContent='生成时会将草图和描述发送给 AI。作品收藏在本机浏览器，可先选人对战。'

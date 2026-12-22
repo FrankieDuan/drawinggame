@@ -116,7 +116,7 @@ function followLabel(u,i){
 function showEncore(u,side){
  let i=u.moves.findIndex(([,k])=>canEncore(u,k))
  if(i<0)return
- const bind=side&&localDuel?'1234':'JKLI'
+ const bind=skillKeys(localDuel?side:0)
  const x=Math.max(82,Math.min(width-82,u.x)),y=Math.max(108,u.y-137)
  const word=side&&!localDuel?'CPU':bind[i]+' 再按·'+followLabel(u,i)
  if(side&&!localDuel)return

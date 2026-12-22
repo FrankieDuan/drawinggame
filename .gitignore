@@ -5,6 +5,9 @@
 !/.gitignore
 !/requirements.txt
 !/README.md
+!/画个架打-游戏介绍.md
+!/judge-qr.png
+!/judge-qr-lan.png
 !/studio.py
 !/finish.py
 !/sprite.py
@@ -24,6 +27,8 @@
 !/studio/jobs.js
 !/studio/stages.js
 !/studio/battle.js
+!/studio/duel.js
+!/studio/rumble.js
 !/studio/blast.png
 !/studio/bull-sketch.png
 !/studio/bull.png
